@@ -17,6 +17,16 @@ repositories {
     gradlePluginPortal()
 }
 
+// Functional tests: drive real Gradle builds of fixture libs with GradleRunner (Gradle TestKit).
+sourceSets {
+    functionalTest
+}
+
+configurations {
+    functionalTestImplementation.extendsFrom testImplementation
+    functionalTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+
 dependencies {
     // Third-party Gradle plugins that LibraryPlugin applies to every lib.
     implementation 'org.cyclonedx.bom:org.cyclonedx.bom.gradle.plugin:3.6.1'
@@ -33,8 +43,28 @@ gradlePlugin {
             implementationClass = 'com.clingrove.build.LibraryPlugin'
         }
     }
+    testSourceSets(sourceSets.test, sourceSets.functionalTest)
 }
 
 tasks.named('test') {
     useJUnitPlatform()
+}
+
+def functionalTest = tasks.register('functionalTest', Test) {
+    description = 'Runs the GradleRunner functional tests against fixture libs.'
+    group = 'verification'
+    testClassesDirs = sourceSets.functionalTest.output.classesDirs
+    classpath = sourceSets.functionalTest.runtimeClasspath
+    useJUnitPlatform()
+    testLogging {
+        events 'failed'
+        exceptionFormat 'full'
+    }
+    // One TestKit dir shared by all tests and runs (outside build/, so `clean` keeps its caches).
+    systemProperty 'clingrove.testkit.dir', layout.projectDirectory.dir('.gradle/test-kit').asFile.absolutePath
+    shouldRunAfter tasks.named('test')
+}
+
+tasks.named('check') {
+    dependsOn functionalTest
 }
