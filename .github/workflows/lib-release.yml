@@ -5,6 +5,14 @@ name: lib-release
 
 on:
   workflow_call:
+    secrets:
+      # Classic PAT with only read:packages, to resolve the build plugin and other clingrove
+      # libs (repository-scoped Maven packages). Publishing still uses this repo's GITHUB_TOKEN.
+      # See docs/lib-repo-setup.md, part d.
+      GPR_READ_USER:
+        required: false
+      GPR_READ_TOKEN:
+        required: false
 
 permissions:
   contents: read
@@ -41,6 +49,21 @@ jobs:
           java-version: '21'
 
       - uses: gradle/actions/setup-gradle@v5
+
+      # Reads use gpr.user/gpr.key (a lib's settings.gradle tries them first). Publishing to the
+      # lib's own package uses GITHUB_ACTOR/GITHUB_TOKEN, which the build plugin checks first.
+      - name: GitHub Packages read credentials
+        env:
+          GPR_READ_USER: ${{ secrets.GPR_READ_USER }}
+          GPR_READ_TOKEN: ${{ secrets.GPR_READ_TOKEN }}
+        run: |
+          if [[ -z "$GPR_READ_USER" || -z "$GPR_READ_TOKEN" ]]; then
+            echo "::warning::GPR_READ_USER/GPR_READ_TOKEN not passed (caller needs 'secrets: inherit'). Falling back to GITHUB_TOKEN, which cannot read packages from other repos."
+            exit 0
+          fi
+          props="${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+          mkdir -p "$(dirname "$props")"
+          printf 'gpr.user=%s\ngpr.key=%s\n' "$GPR_READ_USER" "$GPR_READ_TOKEN" >> "$props"
 
       # Release guard: the version Gradle will publish must be exactly the tag's version.
       # It fails if the lib hard-codes a version in build.gradle that overrides -Pversion.

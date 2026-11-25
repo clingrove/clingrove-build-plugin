@@ -14,15 +14,15 @@ Lib repos reference them by the tag `@v1` (see the README, "Reusable workflows f
 
 ## a. `settings.gradle`
 
-GitHub Packages needs a token even for reads. In CI the workflows set `GITHUB_ACTOR` /
-`GITHUB_TOKEN`; on a laptop put `gpr.user` / `gpr.key` (a token with `read:packages`) in
+GitHub Packages needs a token even for reads. In CI the workflows write `gpr.user` / `gpr.key`
+from the org secrets `GPR_READ_USER` / `GPR_READ_TOKEN` (see part d); on a laptop put `gpr.user` / `gpr.key` (a token with `read:packages`) in
 `~/.gradle/gradle.properties`, never in the repo.
 
 ```groovy
 pluginManagement {
     repositories {
         maven {
-            url 'https://maven.pkg.github.com/clingrove/clingrove-build-plugin'
+            url = 'https://maven.pkg.github.com/clingrove/clingrove-build-plugin'
             credentials {
                 username = providers.gradleProperty('gpr.user').orElse(providers.environmentVariable('GITHUB_ACTOR')).get()
                 password = providers.gradleProperty('gpr.key').orElse(providers.environmentVariable('GITHUB_TOKEN')).get()
@@ -41,7 +41,7 @@ dependencyResolutionManagement {
         mavenCentral()
         // One block per clingrove lib this lib depends on (delete the block if it depends on none).
         maven {
-            url 'https://maven.pkg.github.com/clingrove/clingrove-platform-core'
+            url = 'https://maven.pkg.github.com/clingrove/clingrove-platform-core'
             credentials {
                 username = gprUser.get()
                 password = gprKey.get()
@@ -87,6 +87,7 @@ permissions:
 jobs:
   ci:
     uses: clingrove/clingrove-build-plugin/.github/workflows/lib-ci.yml@v1
+    secrets: inherit   # passes GPR_READ_USER / GPR_READ_TOKEN (part d)
 ```
 
 ## c. `.github/workflows/release.yml`
@@ -104,6 +105,7 @@ jobs:
       contents: read
       packages: write
     uses: clingrove/clingrove-build-plugin/.github/workflows/lib-release.yml@v1
+    secrets: inherit   # passes GPR_READ_USER / GPR_READ_TOKEN (part d)
 ```
 
 The caller sets the permissions: a called workflow can never get more than its caller job grants.
@@ -114,15 +116,21 @@ To release: merge to `main`, then `git tag v0.1.0 && git push origin v0.1.0`.
 1. **Let lib repos call the shared workflows** (needed because the repos are private), once:
    `clingrove-build-plugin` → Settings → Actions → General → Access →
    **Accessible from repositories in the 'clingrove' organization**.
-2. **Let each lib repo's CI read the build plugin package.** After the plugin's first release:
-   github.com/clingrove → Packages → open each of the two plugin packages → Package settings →
-   **Manage Actions access** → add each `clingrove-platform-*` repo with role **Read**:
-   - `com.clingrove.library.com.clingrove.library.gradle.plugin` (the plugin marker, id `com.clingrove.library`)
-   - `com.clingrove.clingrove-build-plugin` (the plugin JAR the marker points to)
+2. **Give CI a token that can read packages from other repos.** Maven packages on GitHub
+   Packages are *repository-scoped*: they have no "Manage Actions access" setting (that exists
+   only for the Container, npm, NuGet and RubyGems registries), and a workflow's `GITHUB_TOKEN`
+   can only read packages published from its own repo. So a lib's CI cannot read the build
+   plugin or another lib with `GITHUB_TOKEN`. Once for the org:
+   - Create a **personal access token (classic)** with only the `read:packages` scope, from an
+     account (ideally a bot/machine user) with read access to the clingrove repos.
+   - github.com/clingrove → Settings → Secrets and variables → Actions → New organization
+     secret: `GPR_READ_USER` (that account's login) and `GPR_READ_TOKEN` (the token). Repository
+     access: the `clingrove-platform-*` repos (or all repos).
+   - Each lib's `ci.yml` / `release.yml` passes them with `secrets: inherit` (parts b and c).
+     `lib-ci` / `lib-release` write them to `gpr.user` / `gpr.key`; publishing still uses the
+     lib repo's own `GITHUB_TOKEN`.
+3. **Rotate** the token before it expires (or use no expiry for the bot account); a lapsed token
+   breaks every lib's CI at once.
 
-   GitHub names Maven packages `<groupId>.<artifactId>`; both are needed to resolve the plugin.
-3. **Repeat for each lib package other libs depend on.** For example, for
-   `clingrove-platform-core` add the http, messaging, data, audit and test lib repos (Read).
-
-Without step 2 or 3, `lib-ci` fails to resolve the plugin or the lib with a 403 or
+Without step 2, `lib-ci` fails to resolve the plugin or the lib with a 403 or
 "Could not resolve" error from `maven.pkg.github.com`.

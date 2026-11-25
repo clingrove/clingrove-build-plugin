@@ -5,6 +5,15 @@ name: lib-ci
 
 on:
   workflow_call:
+    secrets:
+      # Classic PAT with only read:packages (org secrets; callers pass them with `secrets: inherit`).
+      # Needed because Maven packages on GitHub Packages are repository-scoped: this run's
+      # GITHUB_TOKEN can only read packages published from the calling repo, not the build
+      # plugin or other clingrove libs. See docs/lib-repo-setup.md, part d.
+      GPR_READ_USER:
+        required: false
+      GPR_READ_TOKEN:
+        required: false
 
 permissions:
   contents: read
@@ -29,10 +38,24 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v5
 
+      # A lib's settings.gradle reads gpr.user/gpr.key first, then GITHUB_ACTOR/GITHUB_TOKEN.
+      - name: GitHub Packages read credentials
+        env:
+          GPR_READ_USER: ${{ secrets.GPR_READ_USER }}
+          GPR_READ_TOKEN: ${{ secrets.GPR_READ_TOKEN }}
+        run: |
+          if [[ -z "$GPR_READ_USER" || -z "$GPR_READ_TOKEN" ]]; then
+            echo "::warning::GPR_READ_USER/GPR_READ_TOKEN not passed (caller needs 'secrets: inherit'). Falling back to GITHUB_TOKEN, which cannot read packages from other repos."
+            exit 0
+          fi
+          props="${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+          mkdir -p "$(dirname "$props")"
+          printf 'gpr.user=%s\ngpr.key=%s\n' "$GPR_READ_USER" "$GPR_READ_TOKEN" >> "$props"
+
       - name: Check
         run: ./gradlew check --no-daemon
         env:
-          # Lets Gradle read the build plugin and other clingrove libs from GitHub Packages.
+          # Fallback credentials for GitHub Packages when gpr.user/gpr.key are not set.
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
