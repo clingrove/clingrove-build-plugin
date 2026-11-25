@@ -14,9 +14,13 @@ java {
 
 repositories {
     mavenCentral()
+    gradlePluginPortal()
 }
 
 dependencies {
+    // Third-party Gradle plugins that LibraryPlugin applies to every lib.
+    implementation 'org.cyclonedx.bom:org.cyclonedx.bom.gradle.plugin:3.6.1'
+
     testImplementation platform('org.junit:junit-bom:5.14.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
