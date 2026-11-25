@@ -132,3 +132,59 @@ gpr.key=<token with write:packages only>
 ```
 
 If the property is set but no credentials are found, the build fails with a clear message.
+
+## CI and releasing the plugin
+
+Two GitHub Actions workflows (Java 21 Temurin, Gradle wrapper only):
+
+| Workflow | Runs on | What it does |
+| --- | --- | --- |
+| `ci` (`.github/workflows/ci.yml`) | every PR, every push to `main` | `./gradlew check` (unit + functional tests); uploads test reports when it fails. Permission: `contents: read` |
+| `release` (`.github/workflows/release.yml`) | push of a tag `v*` | checks the tag is `v<major>.<minor>.<patch>`, then `./gradlew check publish -PreleaseVersion=<version>`. Only this job has `packages: write` |
+
+`-PreleaseVersion` replaces the default `1.0.0-SNAPSHOT`. `publish` sends the plugin JAR
+and the plugin marker artifact to
+`https://maven.pkg.github.com/clingrove/clingrove-build-plugin`, using the workflow's own
+`GITHUB_TOKEN`; no secret is stored in the repo.
+
+### Releasing
+
+1. Merge the change to `main` (the `ci` check must be green).
+2. Tag `main` and push the tag:
+
+   ```bash
+   git checkout main && git pull
+   git tag v1.0.0 && git push origin v1.0.0
+   ```
+
+3. When `release` is green, GitHub → clingrove → Packages lists `com.clingrove.library`
+   (plugin marker) and `clingrove-build-plugin` `1.0.0`.
+
+### Consume a release from GitHub Packages
+
+GitHub Packages needs a token even for reads. Put a token with `read:packages` in
+`~/.gradle/gradle.properties` (`gpr.user`, `gpr.key`), or set `GITHUB_ACTOR` / `GITHUB_TOKEN`
+(as in CI). Then in the lib:
+
+```groovy
+// settings.gradle
+pluginManagement {
+    repositories {
+        maven {
+            url 'https://maven.pkg.github.com/clingrove/clingrove-build-plugin'
+            credentials {
+                username = providers.gradleProperty('gpr.user').orElse(providers.environmentVariable('GITHUB_ACTOR')).get()
+                password = providers.gradleProperty('gpr.key').orElse(providers.environmentVariable('GITHUB_TOKEN')).get()
+            }
+        }
+        gradlePluginPortal()
+    }
+}
+```
+
+```groovy
+// build.gradle
+plugins {
+    id 'com.clingrove.library' version '1.0.0'
+}
+```
