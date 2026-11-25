@@ -11,8 +11,19 @@ Each lib applies one plugin id, `com.clingrove.library`, instead of copying buil
 | Build DSL | Gradle, Groovy DSL |
 | Published to | Maven Local only (for now) |
 
-The plugin is currently a skeleton: `LibraryPlugin` is registered but applies no rules yet.
-Upcoming tasks add the Java 21 / JUnit 5 / JAR conventions (CLG-3), publishing (CLG-4) and SBOM (CLG-5).
+## What the plugin configures
+
+| Concern | What a lib gets |
+| --- | --- |
+| Java | `java-library` plugin, Java 21 toolchain |
+| Compile | UTF-8, `-parameters`, `-Xlint:all -Werror` (any compiler warning fails the build) |
+| JARs | main, `-sources` and `-javadoc` JARs |
+| Javadoc | UTF-8, `-Xdoclint:all,-missing`: broken Javadoc fails, missing comments only warn |
+| Tests | JUnit Platform; failed tests logged with full exception output |
+| Test dependencies | `junit-bom` (`5.14.4`), `junit-jupiter`, `junit-platform-launcher`; version kept in `LibraryPlugin.JUNIT_VERSION` |
+| Coverage | `jacoco`; `jacocoTestReport` (XML + HTML) runs after `test` and on `check`. No threshold enforced yet |
+
+Not yet: publishing (CLG-4), SBOM (CLG-5).
 
 ## Build
 
@@ -48,4 +59,10 @@ pluginManagement {
 plugins {
     id 'com.clingrove.library' version '1.0.0-SNAPSHOT'
 }
+
+repositories {
+    mavenCentral()   // the plugin adds JUnit test dependencies but no repositories
+}
 ```
+
+Reports after `./gradlew build`: `build/libs/` (JARs), `build/reports/jacoco/test/html/index.html` (coverage).
