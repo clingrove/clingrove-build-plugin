@@ -22,8 +22,9 @@ Each lib applies one plugin id, `com.clingrove.library`, instead of copying buil
 | Tests | JUnit Platform; failed tests logged with full exception output |
 | Test dependencies | `junit-bom` (`5.14.4`), `junit-jupiter`, `junit-platform-launcher`; version kept in `LibraryPlugin.JUNIT_VERSION` |
 | Coverage | `jacoco`; `jacocoTestReport` (XML + HTML) runs after `test` and on `check`. No threshold enforced yet |
+| Publishing | `maven-publish`; one `mavenJava` publication (main, sources, javadoc JARs). POM: name, description (required), url and SCM `https://github.com/clingrove/<name>`, licence Apache-2.0, organization Clingrove |
 
-Not yet: publishing (CLG-4), SBOM (CLG-5).
+Not yet: SBOM (CLG-5).
 
 ## Build
 
@@ -60,9 +61,43 @@ plugins {
     id 'com.clingrove.library' version '1.0.0-SNAPSHOT'
 }
 
+group = 'com.clingrove'
+version = '0.0.1-SNAPSHOT'
+description = 'What this lib does'   // required: publishing fails without it
+
 repositories {
     mavenCentral()   // the plugin adds JUnit test dependencies but no repositories
 }
 ```
 
 Reports after `./gradlew build`: `build/libs/` (JARs), `build/reports/jacoco/test/html/index.html` (coverage).
+
+## Publish a lib
+
+For now, libs publish to Maven Local only:
+
+```bash
+./gradlew publishToMavenLocal
+```
+
+The JAR, `-sources.jar`, `-javadoc.jar` and POM land in
+`~/.m2/repository/com/clingrove/<name>/<version>/`. `-SNAPSHOT` versions are fine here.
+
+### GitHub Packages (off by default)
+
+The GitHub Packages repository (`https://maven.pkg.github.com/clingrove/<name>`) is only
+added when the build is run with `-Pclingrove.publish.github=true`. Credentials come from
+env `GITHUB_ACTOR` / `GITHUB_TOKEN`, or from Gradle properties `gpr.user` / `gpr.key` in
+`~/.gradle/gradle.properties` — **never in the repo**:
+
+```properties
+# ~/.gradle/gradle.properties (your home folder, not the project)
+gpr.user=<your GitHub user>
+gpr.key=<token with write:packages only>
+```
+
+```bash
+./gradlew publish -Pclingrove.publish.github=true
+```
+
+If the property is set but no credentials are found, the build fails with a clear message.
