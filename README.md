@@ -34,6 +34,23 @@ because dependency-check 13 needs an NVD API key to run.
 ./gradlew build          # Windows: gradlew.bat build
 ```
 
+`build` runs `check`, which runs both test suites:
+
+| Suite | Where | What it does |
+| --- | --- | --- |
+| Unit tests (`test`) | `src/test/java` | Apply the plugin to a `ProjectBuilder` project and check its configuration |
+| Functional tests (`functionalTest`) | `src/functionalTest/java` | Run real Gradle builds (Gradle TestKit `GradleRunner`) of a fixture lib in a temp folder: JARs, Java 21 bytecode, JUnit 5, `-Werror`, publishing (POM + SBOM), GitHub Packages opt-in, SBOM content, missing description |
+
+Run only the functional tests:
+
+```bash
+./gradlew functionalTest
+```
+
+The functional tests download the fixture's dependencies (JUnit, JaCoCo, commons-lang3) on
+the first run; the TestKit dir `.gradle/test-kit` is shared between tests and runs, so later
+runs reuse those caches.
+
 ## Install locally
 
 ```bash
