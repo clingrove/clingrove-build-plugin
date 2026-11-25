@@ -1,0 +1,56 @@
+# Reusable release for Clingrove lib repos (CLG-8). A lib repo calls it on tag v*:
+#   uses: clingrove/clingrove-build-plugin/.github/workflows/lib-release.yml@v1
+# The caller job must grant packages: write. Setup for a lib repo: docs/lib-repo-setup.md
+name: lib-release
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      GITHUB_ACTOR: ${{ github.actor }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Require a v<x.y.z> tag
+        run: |
+          if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
+            echo "::error::lib-release must run on a tag push, not on '$GITHUB_REF'"
+            exit 1
+          fi
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [[ "$GITHUB_REF_NAME" != v* || ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Tag '$GITHUB_REF_NAME' is not v<major>.<minor>.<patch>"
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      # Release guard: the version Gradle will publish must be exactly the tag's version.
+      # It fails if the lib hard-codes a version in build.gradle that overrides -Pversion.
+      - name: Check the build version matches the tag
+        run: |
+          ACTUAL="$(./gradlew properties -q --no-daemon -Pversion="$VERSION" | sed -n 's/^version: //p' | head -n 1)"
+          if [[ "$ACTUAL" != "$VERSION" ]]; then
+            echo "::error::Tag $GITHUB_REF_NAME expects version $VERSION but the build resolves '$ACTUAL'. Remove any hard-coded release version from build.gradle."
+            exit 1
+          fi
+
+      - name: Check and publish to GitHub Packages
+        run: ./gradlew check publish -Pversion="$VERSION" -Pclingrove.publish.github=true --no-daemon

@@ -1,0 +1,48 @@
+# Reusable CI for Clingrove lib repos (CLG-8). A lib repo calls it from its own ci.yml:
+#   uses: clingrove/clingrove-build-plugin/.github/workflows/lib-ci.yml@v1
+# Setup for a lib repo: docs/lib-repo-setup.md
+name: lib-ci
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  check:
+    name: check
+    # ubuntu-latest has Docker running, so Testcontainers-based integration tests
+    # (data, messaging) work without any extra setup step.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Check
+        run: ./gradlew check --no-daemon
+        env:
+          # Lets Gradle read the build plugin and other clingrove libs from GitHub Packages.
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload test and JaCoCo reports
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: reports
+          path: |
+            **/build/reports/tests/
+            **/build/reports/jacoco/
+            **/build/test-results/
+          if-no-files-found: ignore
