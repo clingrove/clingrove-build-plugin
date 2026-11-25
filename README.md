@@ -9,7 +9,7 @@ Each lib applies one plugin id, `com.clingrove.library`, instead of copying buil
 | Coordinates | `com.clingrove:clingrove-build-plugin:1.0.0-SNAPSHOT` |
 | Java | 21 |
 | Build DSL | Gradle, Groovy DSL |
-| Published to | Maven Local only (for now) |
+| Published to | Maven Local for local checks; releases go to GitHub Packages via CI on tag (CLG-4, CLG-7) |
 
 ## What the plugin configures
 
@@ -84,7 +84,11 @@ The SBOM is an inventory only (no vulnerability lookup), so it needs no network 
 
 ## Publish a lib
 
-For now, libs publish to Maven Local only:
+For local checks, publish to Maven Local. Releases go to GitHub Packages from CI when a
+tag is pushed (CLG-7). Publishing to GitHub Packages is turned on with the opt-in switch
+below (CLG-4).
+
+Local check:
 
 ```bash
 ./gradlew publishToMavenLocal
