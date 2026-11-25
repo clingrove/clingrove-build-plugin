@@ -3,10 +3,12 @@ package com.clingrove.build;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
+import org.cyclonedx.gradle.CyclonedxDirectTask;
 import org.gradle.api.GradleException;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
 import org.gradle.api.artifacts.dsl.DependencyHandler;
+import org.gradle.api.file.RegularFile;
 import org.gradle.api.plugins.JavaLibraryPlugin;
 import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.provider.Provider;
@@ -14,6 +16,7 @@ import org.gradle.api.publish.PublishingExtension;
 import org.gradle.api.publish.maven.MavenPublication;
 import org.gradle.api.publish.maven.plugins.MavenPublishPlugin;
 import org.gradle.api.publish.maven.tasks.GenerateMavenPom;
+import org.gradle.api.tasks.TaskProvider;
 import org.gradle.api.tasks.compile.JavaCompile;
 import org.gradle.api.tasks.javadoc.Javadoc;
 import org.gradle.api.tasks.testing.Test;
@@ -28,7 +31,7 @@ import org.gradle.testing.jacoco.tasks.JacocoReport;
  * Build conventions for every Clingrove platform lib.
  *
  * <p>Applied with {@code plugins { id 'com.clingrove.library' version '1.0.0-SNAPSHOT' }}.
- * Each concern lives in its own method so later tasks (SBOM) can add theirs.
+ * Each concern lives in its own method.
  */
 public class LibraryPlugin implements Plugin<Project> {
 
@@ -52,6 +55,11 @@ public class LibraryPlugin implements Plugin<Project> {
     /** Gradle property that turns on publishing to GitHub Packages. Off by default. */
     static final String PUBLISH_GITHUB_PROPERTY = "clingrove.publish.github";
 
+    static final String CYCLONEDX_PLUGIN_ID = "org.cyclonedx.bom";
+
+    /** CycloneDX task that writes the SBOM of one lib (as opposed to the aggregate task). */
+    static final String SBOM_TASK = "cyclonedxDirectBom";
+
     private static final String ENCODING = StandardCharsets.UTF_8.name();
 
     @Override
@@ -64,7 +72,9 @@ public class LibraryPlugin implements Plugin<Project> {
         configureTests(project);
         configureCoverage(project);
         configurePublishing(project);
-        // CLG-5: SBOM generation
+        configureSbom(project);
+        // TODO(CLG-5 follow-up): dependency vulnerability scan (OWASP dependency-check, fail on
+        // CVSS >= 7.0). Deferred: dependency-check 13 needs an NVD API key to run.
     }
 
     private void configureJava(Project project) {
@@ -182,6 +192,33 @@ public class LibraryPlugin implements Plugin<Project> {
                 credentials.setPassword(key);
             });
         });
+    }
+
+    private void configureSbom(Project project) {
+        project.getPluginManager().apply(CYCLONEDX_PLUGIN_ID);
+
+        // Version is set in the lib's build.gradle after the plugin is applied, so resolve it lazily.
+        Provider<RegularFile> sbomFile = project.getLayout().getBuildDirectory().file(project.provider(
+                () -> "reports/cyclonedx/" + project.getName() + "-" + project.getVersion() + "-cyclonedx.json"));
+
+        TaskProvider<CyclonedxDirectTask> sbom = project.getTasks()
+                .named(SBOM_TASK, CyclonedxDirectTask.class, task -> {
+                    task.getIncludeConfigs().set(List.of("runtimeClasspath"));
+                    task.getJsonOutput().set(sbomFile);
+                    // JSON only: CycloneDX sets bom.xml as a convention, so clear both.
+                    task.getXmlOutput().convention((RegularFile) null);
+                    task.getXmlOutput().unset();
+                });
+        project.getTasks().named("build", build -> build.dependsOn(sbom));
+
+        project.getExtensions().getByType(PublishingExtension.class).getPublications()
+                .withType(MavenPublication.class)
+                .matching(publication -> publication.getName().equals(PUBLICATION_NAME))
+                .configureEach(publication -> publication.artifact(
+                        sbom.flatMap(CyclonedxDirectTask::getJsonOutput), artifact -> {
+                            artifact.setClassifier("cyclonedx");
+                            artifact.setExtension("json");
+                        }));
     }
 
     private static String firstNonBlank(Object... values) {

@@ -23,8 +23,10 @@ Each lib applies one plugin id, `com.clingrove.library`, instead of copying buil
 | Test dependencies | `junit-bom` (`5.14.4`), `junit-jupiter`, `junit-platform-launcher`; version kept in `LibraryPlugin.JUNIT_VERSION` |
 | Coverage | `jacoco`; `jacocoTestReport` (XML + HTML) runs after `test` and on `check`. No threshold enforced yet |
 | Publishing | `maven-publish`; one `mavenJava` publication (main, sources, javadoc JARs). POM: name, description (required), url and SCM `https://github.com/clingrove/<name>`, licence Apache-2.0, organization Clingrove |
+| SBOM | CycloneDX (`org.cyclonedx.bom`); `cyclonedxDirectBom` writes a JSON SBOM of `runtimeClasspath` (no test deps) on every `build`, published with classifier `cyclonedx` |
 
-Not yet: SBOM (CLG-5).
+Not yet: dependency vulnerability scan (OWASP dependency-check, fail on CVSS ≥ 7.0). Deferred
+because dependency-check 13 needs an NVD API key to run.
 
 ## Build
 
@@ -72,6 +74,14 @@ repositories {
 
 Reports after `./gradlew build`: `build/libs/` (JARs), `build/reports/jacoco/test/html/index.html` (coverage).
 
+## SBOM
+
+Every `./gradlew build` writes the lib's SBOM to
+`build/reports/cyclonedx/<name>-<version>-cyclonedx.json`. It lists the runtime dependencies only.
+`publishToMavenLocal` publishes it next to the JARs as `<name>-<version>-cyclonedx.json`.
+
+The SBOM is an inventory only (no vulnerability lookup), so it needs no network access or API key.
+
 ## Publish a lib
 
 For now, libs publish to Maven Local only:
@@ -80,7 +90,7 @@ For now, libs publish to Maven Local only:
 ./gradlew publishToMavenLocal
 ```
 
-The JAR, `-sources.jar`, `-javadoc.jar` and POM land in
+The JAR, `-sources.jar`, `-javadoc.jar`, `-cyclonedx.json` and POM land in
 `~/.m2/repository/com/clingrove/<name>/<version>/`. `-SNAPSHOT` versions are fine here.
 
 ### GitHub Packages (off by default)
