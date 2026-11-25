@@ -4,7 +4,8 @@ plugins {
 }
 
 group = 'com.clingrove'
-version = '1.0.0-SNAPSHOT'
+// Releases pass -PreleaseVersion=x.y.z (from the v<version> tag in CI); everything else is a SNAPSHOT.
+version = providers.gradleProperty('releaseVersion').getOrElse('1.0.0-SNAPSHOT')
 
 java {
     toolchain {
@@ -44,6 +45,22 @@ gradlePlugin {
         }
     }
     testSourceSets(sourceSets.test, sourceSets.functionalTest)
+}
+
+// This repo is the plugin itself, so it is not built by com.clingrove.library and sets up its
+// own release target. `publish` sends the plugin JAR and the plugin marker artifact here.
+// Credentials come only from the environment (set by the release workflow); never commit them.
+publishing {
+    repositories {
+        maven {
+            name = 'GitHubPackages'
+            url = 'https://maven.pkg.github.com/clingrove/clingrove-build-plugin'
+            credentials {
+                username = System.getenv('GITHUB_ACTOR')
+                password = System.getenv('GITHUB_TOKEN')
+            }
+        }
+    }
 }
 
 tasks.named('test') {
