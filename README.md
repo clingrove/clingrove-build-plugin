@@ -140,7 +140,7 @@ Two GitHub Actions workflows (Java 21 Temurin, Gradle wrapper only):
 | Workflow | Runs on | What it does |
 | --- | --- | --- |
 | `ci` (`.github/workflows/ci.yml`) | every PR, every push to `main` | `./gradlew check` (unit + functional tests); uploads test reports when it fails. Permission: `contents: read` |
-| `release` (`.github/workflows/release.yml`) | push of a tag `v*` | checks the tag is `v<major>.<minor>.<patch>`, then `./gradlew check publish -PreleaseVersion=<version>`. Only this job has `packages: write` |
+| `release` (`.github/workflows/release.yml`) | push of a tag `v*.*.*` (not the moving `v1`) | checks the tag is `v<major>.<minor>.<patch>`, then `./gradlew check publish -PreleaseVersion=<version>`. Only this job has `packages: write` |
 
 `-PreleaseVersion` replaces the default `1.0.0-SNAPSHOT`. `publish` sends the plugin JAR
 and the plugin marker artifact to
@@ -188,3 +188,35 @@ plugins {
     id 'com.clingrove.library' version '1.0.0'
 }
 ```
+
+## Reusable workflows for lib repos
+
+Lib repos (`clingrove-platform-*`) do not copy CI. They call two reusable workflows from this
+repo, and each lib's own workflow file is about five lines:
+
+| Workflow | Lib calls it on | What it runs |
+| --- | --- | --- |
+| `.github/workflows/lib-ci.yml` | PRs and pushes to `main` | `./gradlew check` with read access to GitHub Packages; Docker available for Testcontainers |
+| `.github/workflows/lib-release.yml` | tags `v*` | tag must be `v<x.y.z>` and match the build's version, then `./gradlew check publish -Pversion=<x.y.z> -Pclingrove.publish.github=true` |
+
+Copy-paste files and the one-time GitHub settings for a lib repo: [docs/lib-repo-setup.md](docs/lib-repo-setup.md).
+
+### The `v1` tag
+
+Lib repos reference the workflows as `...@v1`. `v1` is a lightweight tag that moves to the
+latest compatible release commit of this repo. After merging a workflow change and tagging the
+release (for example `v1.1.0`), move it:
+
+```bash
+git checkout main && git pull
+git tag -f v1 && git push -f origin v1
+```
+
+Only move `v1` for changes that keep lib repos working unchanged. A breaking change to the
+workflows gets a new major tag (`v2`), and lib repos switch to it on purpose.
+
+### Repository access (one-time)
+
+The repos are private, so lib repos can only call these workflows after:
+`clingrove-build-plugin` → Settings → Actions → General → Access →
+**Accessible from repositories in the 'clingrove' organization**.

@@ -2,7 +2,8 @@ name: release
 
 on:
   push:
-    tags: ['v*']
+    # v*.*.* only: the moving v1 tag for lib repos (see README) must not start a release.
+    tags: ['v*.*.*']
 
 permissions:
   contents: read
