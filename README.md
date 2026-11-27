@@ -221,7 +221,7 @@ The repos are private, so lib repos can only call these workflows after:
 `clingrove-build-plugin` → Settings → Actions → General → Access →
 **Accessible from repositories in the 'clingrove' organization**.
 
-Lib CI also needs the org secrets `GPR_READ_USER` / `GPR_READ_TOKEN` (a classic PAT with only
+Lib CI also needs the repository secrets `GPR_READ_USER` / `GPR_READ_TOKEN` on each lib repo (a classic PAT with only
 `read:packages`), passed by each lib with `secrets: inherit`: Maven packages are
 repository-scoped, so a lib's `GITHUB_TOKEN` cannot read this plugin. See
 [docs/lib-repo-setup.md](docs/lib-repo-setup.md), part d.

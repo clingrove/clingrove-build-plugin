@@ -123,9 +123,13 @@ To release: merge to `main`, then `git tag v0.1.0 && git push origin v0.1.0`.
    plugin or another lib with `GITHUB_TOKEN`. Once for the org:
    - Create a **personal access token (classic)** with only the `read:packages` scope, from an
      account (ideally a bot/machine user) with read access to the clingrove repos.
-   - github.com/clingrove → Settings → Secrets and variables → Actions → New organization
-     secret: `GPR_READ_USER` (that account's login) and `GPR_READ_TOKEN` (the token). Repository
-     access: the `clingrove-platform-*` repos (or all repos).
+   - Add two **repository secrets** to each lib repo (repo → Settings → Secrets and variables →
+     Actions → New repository secret): `GPR_READ_USER` (that account's login) and
+     `GPR_READ_TOKEN` (the token). The org is on GitHub Free, where organization secrets are not
+     available to private repos; with a paid plan, one org secret pair can replace them.
+     Set them in the web UI or with `gh secret set ... -R clingrove/<repo>` in your own terminal
+     (paste the token at the prompt). An empty value shows up in CI as
+     `GPR_READ_TOKEN:` with nothing after it, plus the fallback warning.
    - Each lib's `ci.yml` / `release.yml` passes them with `secrets: inherit` (parts b and c).
      `lib-ci` / `lib-release` write them to `gpr.user` / `gpr.key`; publishing still uses the
      lib repo's own `GITHUB_TOKEN`.
