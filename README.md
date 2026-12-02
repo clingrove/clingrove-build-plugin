@@ -216,9 +216,18 @@ repo, and each lib's own workflow file is about five lines:
 
 Copy-paste files and the one-time GitHub settings for a lib repo: [docs/lib-repo-setup.md](docs/lib-repo-setup.md).
 
+### Reusable workflows for service repos
+
+| Workflow | Service calls it on | What it runs |
+| --- | --- | --- |
+| `.github/workflows/service-ci.yml` | PRs and pushes to `main` | `./gradlew check`, `./gradlew bootJar`, `docker build` (no push), hadolint |
+| `.github/workflows/service-release.yml` | tags `v*` | tag must be `v<x.y.z>`; check, bootJar, image build, SBOM, scan (fails on critical), then push to `ghcr.io/clingrove/<repository name>` (`<x.y.z>` and `sha-<short>`) |
+
+Copy-paste files for a service repo: [docs/service-repo-setup.md](docs/service-repo-setup.md).
+
 ### The `v1` tag
 
-Lib repos reference the workflows as `...@v1`. `v1` is a lightweight tag that moves to the
+Lib and service repos reference the workflows as `...@v1`. `v1` is a lightweight tag that moves to the
 latest compatible release commit of this repo. After merging a workflow change and tagging the
 release (for example `v1.1.0`), move it:
 
@@ -226,6 +235,9 @@ release (for example `v1.1.0`), move it:
 git checkout main && git pull
 git tag -f v1 && git push -f origin v1
 ```
+
+The service workflows (CLG-121) are the same: until `v1` is moved to their merge commit, services
+cannot call `service-ci.yml@v1` / `service-release.yml@v1`.
 
 Only move `v1` for changes that keep lib repos working unchanged. A breaking change to the
 workflows gets a new major tag (`v2`), and lib repos switch to it on purpose.
