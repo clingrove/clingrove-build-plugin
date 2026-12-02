@@ -60,7 +60,53 @@ Without a train the build fails with "clingrove.train is required". Do not add
 `./gradlew build` runs the tests, writes `build/reports/jacoco/test/html/index.html` and the
 layered jar `build/libs/app.jar`.
 
-## c. Bump the train
+## c. `.github/workflows/ci.yml`
+
+```yaml
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  packages: read
+jobs:
+  ci:
+    uses: clingrove/clingrove-build-plugin/.github/workflows/service-ci.yml@v1
+    secrets: inherit   # passes GPR_READ_USER / GPR_READ_TOKEN
+```
+
+Runs `./gradlew check`, `./gradlew bootJar`, `docker build` (no push) and hadolint. The repo needs
+a `Dockerfile` at its root that copies `build/libs/app.jar` (the service template has one).
+
+## d. `.github/workflows/release.yml`
+
+```yaml
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  release:
+    permissions:
+      contents: read
+      packages: write
+    uses: clingrove/clingrove-build-plugin/.github/workflows/service-release.yml@v1
+    secrets: inherit   # passes GPR_READ_USER / GPR_READ_TOKEN
+```
+
+To release: merge to `main`, then `git tag v0.1.0 && git push origin v0.1.0`. The image is
+`ghcr.io/clingrove/<repository name>`, tags `0.1.0` and `sha-<short>`; the SBOM is an artifact of
+the run. A critical vulnerability in the image fails the release before anything is pushed.
+
+Both callers need the `GPR_READ_USER` / `GPR_READ_TOKEN` repository secrets and the workflow
+access setting: [lib-repo-setup.md](lib-repo-setup.md), part d (same for services). The push
+itself uses the repo's own `GITHUB_TOKEN`.
+
+## e. Bump the train
 
 1. Pick the train in the `clingrove-platform-dependencies` README, "Trains".
 2. Change the one line `train = '...'` in `build.gradle`.

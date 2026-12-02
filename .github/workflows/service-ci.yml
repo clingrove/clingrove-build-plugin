@@ -1,0 +1,80 @@
+# Reusable CI for Clingrove service repos (CLG-121). A service repo calls it from its own ci.yml:
+#   uses: clingrove/clingrove-build-plugin/.github/workflows/service-ci.yml@v1
+# Setup for a service repo: docs/service-repo-setup.md
+name: service-ci
+
+on:
+  workflow_call:
+    secrets:
+      # Classic PAT with only read:packages (callers pass it with `secrets: inherit`), to resolve
+      # the build plugin and the clingrove libs. See docs/lib-repo-setup.md, part d.
+      GPR_READ_USER:
+        required: false
+      GPR_READ_TOKEN:
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check
+    # ubuntu-latest has Docker running: Testcontainers and the image build need no setup step.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      # A service's settings.gradle reads gpr.user/gpr.key first, then GITHUB_ACTOR/GITHUB_TOKEN.
+      - name: GitHub Packages read credentials
+        env:
+          GPR_READ_USER: ${{ secrets.GPR_READ_USER }}
+          GPR_READ_TOKEN: ${{ secrets.GPR_READ_TOKEN }}
+        run: |
+          if [[ -z "$GPR_READ_USER" || -z "$GPR_READ_TOKEN" ]]; then
+            echo "::warning::GPR_READ_USER/GPR_READ_TOKEN not passed (caller needs 'secrets: inherit'). Falling back to GITHUB_TOKEN, which cannot read packages from other repos."
+            exit 0
+          fi
+          props="${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
+          mkdir -p "$(dirname "$props")"
+          printf 'gpr.user=%s\ngpr.key=%s\n' "$GPR_READ_USER" "$GPR_READ_TOKEN" >> "$props"
+
+      - name: Check
+        run: ./gradlew check --no-daemon
+        env:
+          # Fallback credentials for GitHub Packages when gpr.user/gpr.key are not set.
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Boot jar (build/libs/app.jar)
+        run: ./gradlew bootJar --no-daemon
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build the image (no push)
+        run: docker build --pull -t "service-ci:$GITHUB_SHA" .
+
+      # Official image instead of an action; a .hadolint.yaml in the repo is picked up.
+      - name: Lint the Dockerfile
+        run: docker run --rm -v "$PWD:/work:ro" -w /work hadolint/hadolint:v2.15.1 hadolint Dockerfile
+
+      - name: Upload test and JaCoCo reports
+        if: failure()
+        uses: actions/upload-artifact@v5
+        with:
+          name: reports
+          path: |
+            **/build/reports/tests/
+            **/build/reports/jacoco/
+            **/build/test-results/
+          if-no-files-found: ignore
