@@ -1,17 +1,21 @@
 # clingrove-build-plugin
 
-Gradle plugin that defines **how** every Clingrove platform lib is built and published.
-Each lib applies one plugin id, `com.clingrove.library`, instead of copying build rules.
+Gradle plugins that define **how** Clingrove platform libs and services are built.
+Each repo applies one plugin id instead of copying build rules.
+
+| Plugin id | For | Setup |
+| --- | --- | --- |
+| `com.clingrove.library` | platform libs (`clingrove-platform-*`), published to GitHub Packages | [docs/lib-repo-setup.md](docs/lib-repo-setup.md) |
+| `com.clingrove.service` | services (Spring Boot apps), shipped as Docker images, no jar published | [docs/service-repo-setup.md](docs/service-repo-setup.md) |
 
 | Item | Value |
 | --- | --- |
-| Plugin id | `com.clingrove.library` |
 | Coordinates | `com.clingrove:clingrove-build-plugin:1.0.0-SNAPSHOT` |
 | Java | 21 |
 | Build DSL | Gradle, Groovy DSL |
 | Published to | Maven Local for local checks; releases go to GitHub Packages via CI on tag (CLG-4, CLG-7) |
 
-## What the plugin configures
+## What `com.clingrove.library` configures
 
 | Concern | What a lib gets |
 | --- | --- |
@@ -28,6 +32,17 @@ Each lib applies one plugin id, `com.clingrove.library`, instead of copying buil
 Not yet: dependency vulnerability scan (OWASP dependency-check, fail on CVSS ≥ 7.0). Deferred
 because dependency-check 13 needs an NVD API key to run.
 
+## What `com.clingrove.service` configures
+
+| Concern | What a service gets |
+| --- | --- |
+| Java | `java` plugin, Java 21 toolchain |
+| Spring Boot | `org.springframework.boot` (4.0.10, the version of the platform libs), build info |
+| Repositories | Maven Central, GitHub Packages of the version set and the clingrove libs |
+| Versions | `clingrove { train = '...' }` (required): version set `clingrove-platform-dependencies:<train>` plus the Spring Boot BOM, on `implementation` and `testImplementation` |
+| Tests | JUnit Platform (launcher included); `jacocoTestReport` (XML + HTML) runs after `test` |
+| JAR | `bootJar` writes a layered `build/libs/app.jar`; the plain `jar` is disabled |
+
 ## Build
 
 ```bash
@@ -39,7 +54,7 @@ because dependency-check 13 needs an NVD API key to run.
 | Suite | Where | What it does |
 | --- | --- | --- |
 | Unit tests (`test`) | `src/test/java` | Apply the plugin to a `ProjectBuilder` project and check its configuration |
-| Functional tests (`functionalTest`) | `src/functionalTest/java` | Run real Gradle builds (Gradle TestKit `GradleRunner`) of a fixture lib in a temp folder: JARs, Java 21 bytecode, JUnit 5, `-Werror`, publishing (POM + SBOM), GitHub Packages opt-in, SBOM content, missing description |
+| Functional tests (`functionalTest`) | `src/functionalTest/java` | Run real Gradle builds (Gradle TestKit `GradleRunner`) of a fixture lib and a sample service (with stub clingrove packages) in a temp folder: `app.jar`, missing train, JARs, Java 21 bytecode, JUnit 5, `-Werror`, publishing (POM + SBOM), GitHub Packages opt-in, SBOM content, missing description |
 
 Run only the functional tests:
 

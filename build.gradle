@@ -31,6 +31,8 @@ configurations {
 dependencies {
     // Third-party Gradle plugins that LibraryPlugin applies to every lib.
     implementation 'org.cyclonedx.bom:org.cyclonedx.bom.gradle.plugin:3.6.1'
+    // Spring Boot plugin that ServicePlugin applies; same Boot version as the platform libs.
+    implementation 'org.springframework.boot:spring-boot-gradle-plugin:4.0.10'
 
     testImplementation platform('org.junit:junit-bom:5.14.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
@@ -42,6 +44,10 @@ gradlePlugin {
         library {
             id = 'com.clingrove.library'
             implementationClass = 'com.clingrove.build.LibraryPlugin'
+        }
+        service {
+            id = 'com.clingrove.service'
+            implementationClass = 'com.clingrove.build.ServicePlugin'
         }
     }
     testSourceSets(sourceSets.test, sourceSets.functionalTest)
