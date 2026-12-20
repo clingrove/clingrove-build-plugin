@@ -35,7 +35,7 @@ own, and `FAIL_ON_PROJECT_REPOS` would fail the build.
 
 ```groovy
 plugins {
-    id 'com.clingrove.service' version '1.1.0'
+    id 'com.clingrove.service' version '1.1.1'
 }
 
 group = 'com.clingrove'

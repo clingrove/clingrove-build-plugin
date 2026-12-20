@@ -22,7 +22,7 @@ import org.springframework.boot.gradle.tasks.bundling.BootJar;
 /**
  * Build conventions for every Clingrove service (a Spring Boot application).
  *
- * <p>Applied with {@code plugins { id 'com.clingrove.service' version '1.1.0' }} plus
+ * <p>Applied with {@code plugins { id 'com.clingrove.service' version '1.1.1' }} plus
  * {@code clingrove { train = '2026.1.3' }}. Services ship Docker images, so nothing is published
  * to GitHub Packages. Each concern lives in its own method.
  */

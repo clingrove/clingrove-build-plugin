@@ -32,7 +32,7 @@ dependencies {
     // Third-party Gradle plugins that LibraryPlugin applies to every lib.
     implementation 'org.cyclonedx.bom:org.cyclonedx.bom.gradle.plugin:3.6.1'
     // Spring Boot plugin that ServicePlugin applies; same Boot version as the platform libs.
-    implementation 'org.springframework.boot:spring-boot-gradle-plugin:4.0.10'
+    implementation 'org.springframework.boot:spring-boot-gradle-plugin:4.0.11'
 
     testImplementation platform('org.junit:junit-bom:5.14.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
