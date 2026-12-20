@@ -37,7 +37,7 @@ because dependency-check 13 needs an NVD API key to run.
 | Concern | What a service gets |
 | --- | --- |
 | Java | `java` plugin, Java 21 toolchain |
-| Spring Boot | `org.springframework.boot` (4.0.10, the version of the platform libs), build info |
+| Spring Boot | `org.springframework.boot` (4.0.11, the version of the platform libs), build info |
 | Repositories | Maven Central, GitHub Packages of the version set and the clingrove libs |
 | Versions | `clingrove { train = '...' }` (required): version set `clingrove-platform-dependencies:<train>` plus the Spring Boot BOM, on `implementation` and `testImplementation` |
 | Tests | JUnit Platform (launcher included); `jacocoTestReport` (XML + HTML) runs after `test` |
