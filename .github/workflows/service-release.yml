@@ -25,6 +25,15 @@ jobs:
       contents: read
       packages: write
     steps:
+      # The runner ships with ~14 GB free. A large image (clingrove-ocr: Paddle, OpenCV, models) is held several
+      # times over by the build cache, the image, and the SBOM and scan copies, and fills the disk.
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+                      /opt/hostedtoolcache/CodeQL /usr/share/swift
+          docker image prune -af
+          df -h /
+
       - name: Require a v<x.y.z> tag
         run: |
           if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
@@ -74,6 +83,12 @@ jobs:
           echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
           echo "SHA_TAG=$SHA_TAG" >> "$GITHUB_ENV"
           docker build --pull -t "$IMAGE:$VERSION" -t "$IMAGE:$SHA_TAG" .
+
+      # Intermediate stages are not needed once the image exists; free their space before SBOM and scan.
+      - name: Drop the build cache
+        run: |
+          docker builder prune -af
+          df -h /
 
       # SBOM and scan run on the local image, so a critical finding stops the job before the push.
       - name: SBOM (uploaded as a workflow artifact)
